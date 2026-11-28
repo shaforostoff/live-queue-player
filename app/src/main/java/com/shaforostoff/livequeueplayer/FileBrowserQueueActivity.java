@@ -140,6 +140,9 @@ public class FileBrowserQueueActivity extends Activity {
     private TextView queueEmptyHint;
     /** True between onStart and onStop — i.e. while this activity keeps the app visible. */
     private boolean activityStarted;
+    /** Saved list positions while the activity is rebuilt after a config change (rotation, fold,
+     *  resize); non-null from onCreate to onResume, and the auto-scrolls hold off meanwhile. */
+    private Bundle restoringScroll;
     /**
      * Static mirror of {@link #activityStarted}, readable by the Service's idle watchdog: it must
      * not retire the service (dropping a paused track) while the user is looking at the app.
@@ -234,6 +237,7 @@ public class FileBrowserQueueActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        restoringScroll = savedInstanceState;
         setContentView(R.layout.activity_file_browser_queue);
 
         // -- resolve shared metrics & colours once --------------------------
@@ -352,6 +356,7 @@ public class FileBrowserQueueActivity extends Activity {
             public void afterTextChanged(Editable s) {
                 fileFilterQuery = (s == null) ? "" : s.toString();
                 applyFileFilter();
+                if (restoringScroll != null) return; // the framework re-setting the text on recreate
                 if (!scrollToHighlightedFileEntry()) {
                     fileBrowserList.setSelection(0);
                 }
@@ -3399,7 +3404,7 @@ public class FileBrowserQueueActivity extends Activity {
         }
         Service.addStateListener(serviceStateListener);
         syncWithServiceState();
-        scrollToHighlightedFileEntry();
+        if (restoringScroll == null) scrollToHighlightedFileEntry();
         backgroundSyncStopped = false;
         uiHandler.removeCallbacks(playbackStateSyncRunnable);
         uiHandler.postDelayed(playbackStateSyncRunnable, PLAYBACK_SYNC_INTERVAL_MS);
@@ -3411,9 +3416,15 @@ public class FileBrowserQueueActivity extends Activity {
     protected void onResume() {
         super.onResume();
         applyStopButtonState();
-        scrollToHighlightedFileEntry();
-        if (queueList != null && currentPlayingQueueIndex >= 0) {
-            scrollTo(queueList, currentPlayingQueueIndex);
+        if (restoringScroll != null) {
+            restoreScroll(fileBrowserList, restoringScroll, "browser");
+            restoreScroll(queueList, restoringScroll, "queue");
+            restoringScroll = null;
+        } else {
+            scrollToHighlightedFileEntry();
+            if (queueList != null && currentPlayingQueueIndex >= 0) {
+                scrollTo(queueList, currentPlayingQueueIndex);
+            }
         }
         if (mode == Mode.REMOTE_SEND && remoteQueueController != null) {
             btController.resumeReconnectIfGaveUp();
@@ -3484,7 +3495,8 @@ public class FileBrowserQueueActivity extends Activity {
         } else {
             queueTransitionActive = false;
             currentPlayingQueueIndex = resolvePlayingQueueIndex(Service.sCurrentEntryId, serviceIndex, serviceUri);
-            if (currentPlayingQueueIndex >= 0 && currentPlayingQueueIndex != prevPlayingIndex) {
+            if (currentPlayingQueueIndex >= 0 && currentPlayingQueueIndex != prevPlayingIndex
+                    && restoringScroll == null) {
                 scrollTo(queueList, currentPlayingQueueIndex);
             }
         }
@@ -3522,6 +3534,24 @@ public class FileBrowserQueueActivity extends Activity {
     private void resetCurrentTrackProgress() {
         currentTrackPositionMs = 0;
         currentTrackDurationMs = 0;
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        saveScroll(fileBrowserList, out, "browser");
+        saveScroll(queueList, out, "queue");
+    }
+
+    private static void saveScroll(ListView list, Bundle out, String key) {
+        if (list == null) return;
+        View top = list.getChildAt(0);
+        out.putIntArray(key, new int[] {list.getFirstVisiblePosition(), top == null ? 0 : top.getTop()});
+    }
+
+    private static void restoreScroll(ListView list, Bundle in, String key) {
+        int[] pos = in.getIntArray(key);
+        if (list != null && pos != null) list.setSelectionFromTop(pos[0], pos[1]);
     }
 
     @Override

@@ -3394,6 +3394,30 @@ public class FileBrowserQueueActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        // External keyboard: Space is play/pause (the stop/resume button) everywhere but the search
+        // box. Taken before the views see it: a list would page-scroll and a focused button click.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_SPACE && !(getCurrentFocus() instanceof EditText)
+                && stopButton != null && stopButton.isShown()) {
+            if (event.getAction() == KeyEvent.ACTION_UP) stopButton.performClick();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        // Esc clears the search and leaves it; with no search active it falls through to the
+        // system's Esc-as-Back fallback.
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE && fileFilterInput != null
+                && (fileFilterInput.hasFocus() || fileFilterInput.length() > 0)) {
+            clearFileFilterInput();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
     protected void onStart() {
         super.onStart();
         activityStarted = true;

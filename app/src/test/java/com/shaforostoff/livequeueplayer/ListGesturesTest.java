@@ -158,6 +158,28 @@ public class ListGesturesTest {
 
   // ---- helpers ----
 
+  @Test
+  public void rightClickOffersSwipeActionsAndFollowsTheRow() {
+    long t = SystemClock.uptimeMillis();
+    MotionEvent.PointerProperties props = new MotionEvent.PointerProperties();
+    props.toolType = MotionEvent.TOOL_TYPE_MOUSE;
+    MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
+    coords.x = 500;
+    coords.y = 250; // row 2, "c"
+    MotionEvent e = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1,
+        new MotionEvent.PointerProperties[] {props}, new MotionEvent.PointerCoords[] {coords},
+        0, MotionEvent.BUTTON_SECONDARY, 1f, 1f, 0, 0, 0, 0);
+    list.dispatchTouchEvent(e);
+    e.recycle();
+
+    android.widget.PopupMenu menu = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
+    assertEquals(2, menu.getMenu().size()); // right swipe first, then left
+    items.remove(0); // the list shifts while the menu is open: "c" is now row 1
+    ((android.widget.BaseAdapter) list.getAdapter()).notifyDataSetChanged();
+    menu.getMenu().performIdentifierAction(menu.getMenu().getItem(1).getItemId(), 0);
+    assertEquals(Arrays.asList("left 1"), log);
+  }
+
   private void layout() {
     list.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
         View.MeasureSpec.makeMeasureSpec(ROW_H * 5, View.MeasureSpec.EXACTLY));

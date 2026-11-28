@@ -14,6 +14,8 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ListView;
+import android.widget.PopupMenu;
+import android.widget.TextView;
 
 /**
  * Touch handling shared by the app's lists: swipe a row left or right past half its width to act on
@@ -117,6 +119,7 @@ final class ListGestures {
     private boolean onTouch(View v, MotionEvent e) {
         switch (e.getAction()) {
             case MotionEvent.ACTION_DOWN:
+                if (e.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) return showContextMenu(e);
                 onDown(e);
                 return false;
             case MotionEvent.ACTION_MOVE:
@@ -127,6 +130,40 @@ final class ListGestures {
             default:
                 return false;
         }
+    }
+
+    /** Right-click (mouse/trackpad): offer the row's swipe actions, labelled like its swipe hints. */
+    private boolean showContextMenu(MotionEvent e) {
+        int position = list.pointToPosition((int) e.getX(), (int) e.getY());
+        if (position == ListView.INVALID_POSITION || !canSwipe.test(position)) return false;
+        View rowView = list.getChildAt(position - list.getFirstVisiblePosition());
+        if (rowView == null) return false;
+        if (onRowTouched != null) onRowTouched.run(rowView, position);
+        Object item = list.getItemAtPosition(position);
+        PopupMenu menu = new PopupMenu(activity, rowView);
+        addMenuItem(menu, rowView, R.id.swipe_hint_start, onSwipeRight, item);
+        addMenuItem(menu, rowView, R.id.swipe_hint_end, onSwipeLeft, item);
+        if (!menu.getMenu().hasVisibleItems()) return false;
+        menu.show();
+        return true;
+    }
+
+    private void addMenuItem(PopupMenu menu, View rowView, int hintId, PositionAction action, Object item) {
+        if (action == null) return;
+        TextView hint = rowView.findViewById(hintId);
+        String label = hint == null ? "" : hint.getText().toString();
+        // Folder rows show no hint, but a right swipe still queues the whole folder.
+        if (label.isEmpty()) label = activity.getString(R.string.swipe_hint_queue);
+        menu.getMenu().add(0, hintId, 0, label.replaceAll("[←→]", "").trim()).setOnMenuItemClickListener(m -> {
+            // The list may have shifted while the menu was open (e.g. an auto-advance trimmed it).
+            for (int i = 0; i < list.getCount(); i++) {
+                if (list.getItemAtPosition(i) == item) {
+                    action.run(i);
+                    break;
+                }
+            }
+            return true;
+        });
     }
 
     private void onDown(MotionEvent e) {

@@ -191,6 +191,11 @@ public class Service extends android.service.media.MediaBrowserService {
         // is persisted and the user can resume from the media notification — so bail out instead of
         // dereferencing a null intent and crashing the freshly restarted process.
         if (intent == null) return;
+        // Exported for MediaBrowser clients, so any app can start it: only the public share
+        // actions (the same ones Launcher takes) are open to them; commands and the in-app
+        // extras need this process's signature.
+        boolean fromApp = Launcher.isSigned(intent);
+        if (intent.getAction() == null && !fromApp) return;
         // Any command counts as activity, including ones that neither start nor stop playback
         // (HOST_SESSION, queue edits, an EQ apply). State-changing ones re-run this via
         // notifyPlaybackState() once the new state is committed.
@@ -287,7 +292,7 @@ public class Service extends android.service.media.MediaBrowserService {
             // via startForegroundService(), so satisfy its startForeground() deadline before any
             // branch below can skip it or block on I/O.
             ensureForeground();
-            sBrowseMode = intent.getBooleanExtra(EXTRA_BROWSE_MODE, false);
+            sBrowseMode = fromApp && intent.getBooleanExtra(EXTRA_BROWSE_MODE, false);
             // Replace-in-place restart (a track tapped while another is playing or fading): tear
             // down the current player but stay foreground throughout. This used to be a KILL
             // intent followed by this one, but the KILL's stopForeground() opened a gap the
@@ -301,7 +306,7 @@ public class Service extends android.service.media.MediaBrowserService {
             // fade replaces the fading player instead of being appended onto it (which would leave
             // the faded-to-silent track "playing" and the new one merely queued).
             if (audioPlayer != null
-                    && (intent.getBooleanExtra(EXTRA_REPLACE_PLAYBACK, false)
+                    && (fromApp && intent.getBooleanExtra(EXTRA_REPLACE_PLAYBACK, false)
                         || audioPlayer.isFadeOutInProgress())) {
                 sFadeOutInProgress = false;
                 audioPlayer.release();

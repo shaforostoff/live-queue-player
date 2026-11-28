@@ -425,6 +425,18 @@ public class TrackBoundaryTest {
 
     /** Seed and start a queue of {@code n} file:// tracks through the real external-start path. */
     @Test
+    public void commandFromAnotherApp_isIgnored() {
+        startQueue(2);
+        prepareCurrent();
+        Intent forged = new Intent();     // what another app can send the exported Service
+        forged.putExtra(Launcher.TYPE, Launcher.KILL);
+        service.onStartCommand(forged, 0, nextId());
+        invariants();
+        assertTrue("an unsigned KILL must not stop playback", Service.sIsPlaying);
+        assertEquals(0, Service.sCurrentIndex);
+    }
+
+    @Test
     public void externalShare_appendsToTheSavedQueue_browseLeavesItAlone() {
         persistQueue(1, 2);
         startQueue(1);                    // an ACTION_SEND_MULTIPLE share, nothing playing
@@ -434,7 +446,7 @@ public class TrackBoundaryTest {
         sendSelf(Launcher.KILL);
         Intent browse = new Intent(Intent.ACTION_SEND_MULTIPLE);
         browse.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris(1));
-        browse.putExtra(Service.EXTRA_BROWSE_MODE, true);
+        Launcher.sign(browse).putExtra(Service.EXTRA_BROWSE_MODE, true);
         service.onStartCommand(browse, 0, nextId());
         assertEquals(3, QueueStore.load(service).size());
     }
@@ -459,7 +471,7 @@ public class TrackBoundaryTest {
 
     private static Intent selfIntent(byte action) {
         Intent i = new Intent();                 // action == null → "called from self" branch
-        i.putExtra(Launcher.TYPE, action);
+        Launcher.command(i, action);
         return i;
     }
 

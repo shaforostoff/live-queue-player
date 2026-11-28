@@ -66,7 +66,7 @@ class HWListener {
         int index;
         try { index = Integer.parseInt(mediaId); } catch (NumberFormatException e) { return; }
         Intent i = new Intent(service, Service.class);
-        i.putExtra(Launcher.TYPE, Launcher.PLAY_FROM_QUEUE_INDEX);
+        Launcher.command(i, Launcher.PLAY_FROM_QUEUE_INDEX);
         i.putExtra(Service.EXTRA_QUEUE_INDEX, index);
         // A row tapped in Android Auto replaces whatever is playing.
         i.putExtra(Service.EXTRA_REPLACE_PLAYBACK, true);
@@ -75,13 +75,13 @@ class HWListener {
       @Override public void onSeekTo(long pos) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
         Intent i = new Intent(service, Service.class);
-        i.putExtra(Launcher.TYPE, Launcher.SEEK);
+        Launcher.command(i, Launcher.SEEK);
         i.putExtra(Service.EXTRA_SEEK_TO_MS, (int) pos);
         service.startService(i);
       }
       private void send(byte action) {
         Intent i = new Intent(service, Service.class);
-        i.putExtra(Launcher.TYPE, action);
+        Launcher.command(i, action);
         service.startService(i);
       }
     });

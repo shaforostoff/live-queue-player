@@ -473,7 +473,7 @@ public class FileBrowserQueueActivity extends Activity {
                 // (re)enter the foreground on Android 14/15, and App Standby stops the demoted
                 // service ~1 minute later, mid-song.
                 Intent hostIntent = new Intent(this, Service.class);
-                hostIntent.putExtra(Launcher.TYPE, Launcher.HOST_SESSION);
+                Launcher.command(hostIntent, Launcher.HOST_SESSION);
                 startPlaybackService(hostIntent);
             } else if (serverMode == 0) {
                 enterRemoteSendMode();
@@ -1931,7 +1931,7 @@ public class FileBrowserQueueActivity extends Activity {
         // everything after the playing row from the store, in one atomic onStart pass; the row is
         // named by its stable id because the edit may have renumbered it.
         Intent intent = new Intent(this, Service.class);
-        intent.putExtra(Launcher.TYPE, Launcher.SET_PENDING_QUEUE);
+        Launcher.command(intent, Launcher.SET_PENDING_QUEUE);
         intent.putExtra(Service.EXTRA_CURRENT_ENTRY_ID, queueEntries.get(currentPlayingQueueIndex).id);
         startService(intent);
     }
@@ -2319,7 +2319,7 @@ public class FileBrowserQueueActivity extends Activity {
         setPlaybackOffset(position);
 
         Intent intent = new Intent(this, Service.class);
-        intent.putExtra(Launcher.TYPE, Launcher.PLAY_FROM_QUEUE_INDEX);
+        Launcher.command(intent, Launcher.PLAY_FROM_QUEUE_INDEX);
         intent.putExtra(Service.EXTRA_QUEUE_INDEX, position);
 
         queueTransitionActive = true;
@@ -2471,7 +2471,7 @@ public class FileBrowserQueueActivity extends Activity {
     private void applyEqToService() {
         if (!Service.sIsPlaying) return;
         Intent intent = new Intent(this, Service.class);
-        intent.putExtra(Launcher.TYPE, Launcher.APPLY_EQ);
+        Launcher.command(intent, Launcher.APPLY_EQ);
         startService(intent);
     }
 
@@ -2687,7 +2687,7 @@ public class FileBrowserQueueActivity extends Activity {
         }
 
         Intent intent = new Intent(this, Service.class);
-        intent.putExtra(Launcher.TYPE, Launcher.STOP);
+        Launcher.command(intent, Launcher.STOP);
         startService(intent);
         // Set synchronously so the immediately-following pushPlayState() sees "fading"
         // rather than "playing" — the Service does the same in its STOP handler, but
@@ -2699,7 +2699,7 @@ public class FileBrowserQueueActivity extends Activity {
     private void cancelFadeOutAndContinue() {
         if (canSendServiceIntents()) {
             Intent intent = new Intent(this, Service.class);
-            intent.putExtra(Launcher.TYPE, Launcher.PLAY);
+            Launcher.command(intent, Launcher.PLAY);
             startService(intent);
         } else {
             // resume_playback from a client that still believes we're fading while playback has
@@ -2720,7 +2720,7 @@ public class FileBrowserQueueActivity extends Activity {
 
     private void sendStopNowCommand() {
         Intent intent = new Intent(this, Service.class);
-        intent.putExtra(Launcher.TYPE, Launcher.KILL);
+        Launcher.command(intent, Launcher.KILL);
         startService(intent);
     }
 
@@ -2770,7 +2770,7 @@ public class FileBrowserQueueActivity extends Activity {
         intent.setAction(ACTION_SEND_MULTIPLE_COMPAT);
         intent.setType("audio/*");
         intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
-        intent.putExtra(Service.EXTRA_BROWSE_MODE, true);
+        Launcher.sign(intent).putExtra(Service.EXTRA_BROWSE_MODE, true);
 
         browseTransitionActive = true;
         sendStopNowCommand();
@@ -2809,7 +2809,7 @@ public class FileBrowserQueueActivity extends Activity {
         // transaction limit, and startService() then throws here in onStop.
         QueueStore.saveBrowseTail(this, uris);
         Intent appendIntent = new Intent(this, Service.class);
-        appendIntent.putExtra(Launcher.TYPE, Launcher.APPEND_BROWSE_TAIL);
+        Launcher.command(appendIntent, Launcher.APPEND_BROWSE_TAIL);
         startService(appendIntent);
     }
 
@@ -2831,7 +2831,7 @@ public class FileBrowserQueueActivity extends Activity {
                 ArrayList<Uri> uris = new ArrayList<>(1);
                 uris.add(e.uri);
                 Intent appendIntent = new Intent(this, Service.class);
-                appendIntent.putExtra(Launcher.TYPE, Launcher.APPEND_QUEUE);
+                Launcher.command(appendIntent, Launcher.APPEND_QUEUE);
                 appendIntent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
                 startService(appendIntent);
                 browseNextQueued = true;
@@ -3429,7 +3429,7 @@ public class FileBrowserQueueActivity extends Activity {
         }
         if (Service.sBrowseMode) {
             Intent clearIntent = new Intent(this, Service.class);
-            clearIntent.putExtra(Launcher.TYPE, Launcher.CLEAR_QUEUE);
+            Launcher.command(clearIntent, Launcher.CLEAR_QUEUE);
             startService(clearIntent);
             browseNextQueued = false;
             browseNextUri = null;

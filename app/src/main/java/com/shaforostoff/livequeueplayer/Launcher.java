@@ -24,6 +24,24 @@ import java.nio.charset.StandardCharsets;
 public class Launcher extends Activity {
 
     public static final String TYPE = "type";
+    private static final String NONCE = "nonce";
+    /** Known only inside this process. The Service is exported for MediaBrowser clients, so its
+     *  commands (stop, kill, replace) must prove they come from here, not from another app. */
+    private static final long SECRET = new java.security.SecureRandom().nextLong();
+
+    /** {@code intent} as an in-app command of {@code type}. */
+    static Intent command(Intent intent, byte type) {
+        return sign(intent).putExtra(TYPE, type);
+    }
+
+    /** Marks {@code intent} as sent from this process; see {@link #isSigned}. */
+    static Intent sign(Intent intent) {
+        return intent.putExtra(NONCE, SECRET);
+    }
+
+    static boolean isSigned(Intent intent) {
+        return intent.getLongExtra(NONCE, ~SECRET) == SECRET;
+    }
     public static final byte NULL = 0;
     public static final byte PLAY_PAUSE = 1;
     public static final byte KILL = 2;
@@ -127,7 +145,7 @@ public class Launcher extends Activity {
                       return;
                   }
                   final Intent clearIntent = new Intent(this, Service.class);
-                  clearIntent.putExtra(Launcher.TYPE, Launcher.CLEAR_QUEUE);
+                  Launcher.command(clearIntent, Launcher.CLEAR_QUEUE);
                   startService(clearIntent);
                   Toast.makeText(this, R.string.stop_after_current_toast, Toast.LENGTH_SHORT).show();
               });
@@ -136,7 +154,7 @@ public class Launcher extends Activity {
              findViewById(R.id.clear_queue).setOnClickListener(v -> {
                  if (!Service.sIsPlaying) {
                      final Intent clearIntent = new Intent(this, Service.class);
-                     clearIntent.putExtra(Launcher.TYPE, Launcher.CLEAR_QUEUE);
+                     Launcher.command(clearIntent, Launcher.CLEAR_QUEUE);
                      startService(clearIntent);
                      QueueStore.clear(this);
                      Toast.makeText(this, R.string.queue_cleared_toast, Toast.LENGTH_SHORT).show();
@@ -176,7 +194,7 @@ public class Launcher extends Activity {
      */
     private void clearAboveCurrent() {
         final Intent clearIntent = new Intent(this, Service.class);
-        clearIntent.putExtra(Launcher.TYPE, Launcher.CLEAR_PLAYED_QUEUE);
+        Launcher.command(clearIntent, Launcher.CLEAR_PLAYED_QUEUE);
         startService(clearIntent);
 
         // By entry id: the saved offset already names the playing row, so adding the index skipped past it.
@@ -191,7 +209,7 @@ public class Launcher extends Activity {
      */
     private void clearBelowCurrent() {
         final Intent clearIntent = new Intent(this, Service.class);
-        clearIntent.putExtra(Launcher.TYPE, Launcher.CLEAR_QUEUE);
+        Launcher.command(clearIntent, Launcher.CLEAR_QUEUE);
         startService(clearIntent);
 
         QueueStore.clearBelow(this, Service.sCurrentEntryId);

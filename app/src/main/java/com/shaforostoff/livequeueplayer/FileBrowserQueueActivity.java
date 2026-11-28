@@ -1517,13 +1517,13 @@ public class FileBrowserQueueActivity extends Activity {
                 GradientDrawable fill = new GradientDrawable();
                 fill.setColor(getColor(R.color.stopButtonActive));
                 progressClipDrawable = new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL);
-                sortButton.setBackground(new LayerDrawable(new Drawable[]{base, progressClipDrawable}));
+                sortButton.setBackground(insetButtonBackground(base, progressClipDrawable));
             }
             progressClipDrawable.setLevel((int) (Math.max(0f, Math.min(1f, progress)) * PROGRESS_LEVEL_MAX));
             sortButton.setTextColor(getColor(R.color.stopButtonActiveText));
         } else {
             progressClipDrawable = null;
-            sortButton.setBackgroundColor(getColor(R.color.buttonBackground));
+            sortButton.setBackground(insetButtonBackground(new ColorDrawable(getColor(R.color.buttonBackground))));
             sortButton.setTextColor(getColor(R.color.foreground));
         }
     }
@@ -3335,14 +3335,22 @@ public class FileBrowserQueueActivity extends Activity {
         return isStopFadeInProgress() || (!Service.sIsPlaying && Service.sCurrentUri != null);
     }
 
+    /** Same shape as drawable/button_background: painted smaller than the 48dp touch target. */
+    private Drawable insetButtonBackground(Drawable... layers) {
+        LayerDrawable d = new LayerDrawable(layers);
+        int inset = getResources().getDimensionPixelSize(R.dimen.button_visual_inset);
+        for (int i = 0; i < layers.length; i++) d.setLayerInset(i, 0, inset, 0, inset);
+        return d;
+    }
+
     private void applyStopButtonState() {
         if (stopButton == null) return;
         if (stopButtonResumes()) {
-            stopButton.setBackgroundColor(getColor(R.color.stopButtonActive));
+            stopButton.setBackground(insetButtonBackground(new ColorDrawable(getColor(R.color.stopButtonActive))));
             stopButton.setTextColor(getColor(R.color.stopButtonActiveText));
             stopButton.setText(R.string.remote_queue_resume);
         } else {
-            stopButton.setBackgroundColor(getColor(R.color.buttonBackground));
+            stopButton.setBackground(insetButtonBackground(new ColorDrawable(getColor(R.color.buttonBackground))));
             stopButton.setTextColor(getColor(R.color.foreground));
             stopButton.setText(R.string.stop_button_text);
         }

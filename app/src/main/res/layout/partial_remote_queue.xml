@@ -28,7 +28,7 @@
       a:id="@+id/btn_remote_volume"
       a:layout_width="wrap_content"
       a:layout_height="wrap_content"
-      a:layout_margin="4dp"
+      a:layout_marginStart="4dp"
       a:src="@drawable/ic_volume"
       a:background="?android:attr/selectableItemBackground"
       a:contentDescription="@string/remote_volume_button" />
@@ -37,7 +37,7 @@
       a:id="@+id/btn_remote_eq"
       a:layout_width="wrap_content"
       a:layout_height="wrap_content"
-      a:layout_margin="4dp"
+      a:layout_marginStart="4dp"
       a:src="@drawable/ic_equalizer"
       a:background="?android:attr/selectableItemBackground"
       a:contentDescription="@string/eq_button" />
@@ -46,7 +46,7 @@
       a:id="@+id/btn_remote_refresh"
       a:layout_width="wrap_content"
       a:layout_height="wrap_content"
-      a:layout_margin="4dp"
+      a:layout_marginStart="4dp"
       a:src="@drawable/ic_refresh"
       a:background="?android:attr/selectableItemBackground"
       a:contentDescription="@string/remote_queue_refresh" />
@@ -55,7 +55,7 @@
       a:id="@+id/btn_remote_stop"
       a:layout_width="wrap_content"
       a:layout_height="wrap_content"
-      a:layout_margin="4dp"
+      a:layout_marginStart="4dp"
       a:text="@string/stop_button_text"
       a:textSize="14sp"
       a:visibility="gone" />
@@ -64,7 +64,7 @@
       a:id="@+id/btn_remote_play"
       a:layout_width="wrap_content"
       a:layout_height="wrap_content"
-      a:layout_margin="4dp"
+      a:layout_marginStart="4dp"
       a:text="@string/remote_queue_resume"
       a:textSize="14sp"
       a:visibility="gone" />

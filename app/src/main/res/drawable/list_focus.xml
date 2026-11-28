@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- List selector: only the keyboard/D-pad focus ring. Rows give their own touch feedback. -->
+<selector xmlns:a="http://schemas.android.com/apk/res/android">
+  <item a:state_focused="true">
+    <shape>
+      <stroke a:width="2dp" a:color="?android:attr/colorForeground" />
+    </shape>
+  </item>
+  <item><color a:color="@android:color/transparent" /></item>
+</selector>

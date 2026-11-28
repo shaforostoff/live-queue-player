@@ -8,6 +8,7 @@
     <item name="android:textColorPrimary">@color/foreground</item>
     <item name="android:textColorSecondary">@color/foreground</item>
     <item name="android:buttonStyle">@style/buttonStyle</item>
+    <item name="android:imageButtonStyle">@style/imageButtonStyle</item>
     <item name="android:textSize">25sp</item>
     <item name="android:gravity">center</item>
     <item name="android:alertDialogTheme">@android:style/Theme.DeviceDefault.Dialog.Alert</item>
@@ -17,7 +18,17 @@
   <style name="buttonStyle" parent="@android:style/Widget.Button">
     <item name="android:padding">10dp</item>
     <item name="android:textColor">@color/foreground</item>
-    <item name="android:background">@color/buttonBackground</item>
+    <item name="android:background">@drawable/button_background</item>
+    <item name="android:foreground">@drawable/state_overlay</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:minWidth">48dp</item>
+  </style>
+
+  <!-- 48dp is the minimum touch target (adaptive-app quality Tier 2). -->
+  <style name="imageButtonStyle" parent="@android:style/Widget.ImageButton">
+    <item name="android:foreground">@drawable/state_overlay</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:minWidth">48dp</item>
   </style>
 </resources>
 

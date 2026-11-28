@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Buttons keep a 48dp touch target but paint this much smaller top and bottom. -->
+  <dimen name="button_visual_inset">5dp</dimen>
+</resources>

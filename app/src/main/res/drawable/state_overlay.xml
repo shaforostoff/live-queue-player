@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn as a view's foreground so it survives code that repaints the background colour
+     (stop/sort buttons). Inset to match button_background. Neutral grey reads on both the light and the dark theme. -->
+<layer-list xmlns:a="http://schemas.android.com/apk/res/android">
+<item a:top="@dimen/button_visual_inset" a:bottom="@dimen/button_visual_inset">
+<selector>
+  <item a:state_focused="true">
+    <shape>
+      <solid a:color="#26808080" />
+      <stroke a:width="2dp" a:color="?android:attr/colorForeground" />
+    </shape>
+  </item>
+  <item a:state_pressed="true"><color a:color="#4D808080" /></item>
+  <item a:state_hovered="true"><color a:color="#26808080" /></item>
+  <item><color a:color="@android:color/transparent" /></item>
+</selector>
+</item>
+</layer-list>

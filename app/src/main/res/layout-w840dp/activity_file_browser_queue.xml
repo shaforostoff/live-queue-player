@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tablet landscape (sw600dp): File Browser on the left half, Play Queue on the right half. -->
+<!-- Expanded width (w840dp: tablets, unfolded foldables, wide desktop windows): File Browser on the left half, Play Queue on the right half. -->
 <LinearLayout xmlns:a="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools"
   a:id="@+id/root_container"
@@ -28,7 +28,7 @@
         a:id="@+id/btn_open_storage"
         a:layout_width="wrap_content"
         a:layout_height="wrap_content"
-        a:layout_margin="4dp"
+        a:layout_marginStart="4dp"
         a:text="@string/browse_storage_button"
         a:textSize="14sp" />
 
@@ -36,7 +36,7 @@
         a:id="@+id/btn_sort_files"
         a:layout_width="wrap_content"
         a:layout_height="wrap_content"
-        a:layout_margin="4dp"
+        a:layout_marginStart="4dp"
         a:text="@string/sort_button"
         a:textSize="14sp" />
 
@@ -44,7 +44,8 @@
         a:id="@+id/file_filter_input"
         a:layout_width="0dp"
         a:layout_height="wrap_content"
-        a:layout_margin="4dp"
+        a:layout_gravity="center_vertical"
+        a:layout_marginStart="4dp"
         a:layout_weight="1"
         a:background="@color/inputBackground"
         a:hint="@string/file_filter_hint"
@@ -58,10 +59,10 @@
         a:id="@+id/btn_preview_volume"
         a:layout_width="wrap_content"
         a:layout_height="match_parent"
-        a:layout_margin="4dp"
+        a:layout_marginStart="4dp"
         a:src="@drawable/ic_volume"
         a:padding="6dp"
-        a:background="@color/buttonBackground"
+        a:background="@drawable/button_background"
         a:contentDescription="@string/remote_volume_button"
         a:visibility="gone" />
 
@@ -69,7 +70,7 @@
         a:id="@+id/btn_stop_browser"
         a:layout_width="wrap_content"
         a:layout_height="wrap_content"
-        a:layout_margin="4dp"
+        a:layout_marginStart="4dp"
         a:text="@string/stop_browser_button"
         a:textSize="14sp"
         a:visibility="gone" />
@@ -86,9 +87,9 @@
 
   <!-- Divider -->
   <View
-    a:layout_width="3dp"
+    a:layout_width="1dp"
     a:layout_height="match_parent"
-    a:background="@color/foreground" />
+    a:background="@color/buttonBackground" />
 
   <!-- Right half: Play Queue (local) or Remote Queue (in REMOTE_SEND mode) -->
   <FrameLayout
@@ -126,7 +127,7 @@
           a:id="@+id/btn_eq"
           a:layout_width="wrap_content"
           a:layout_height="wrap_content"
-          a:layout_margin="4dp"
+          a:layout_marginStart="4dp"
           a:src="@drawable/ic_equalizer"
           a:background="?android:attr/selectableItemBackground"
           a:contentDescription="@string/eq_button" />
@@ -135,7 +136,7 @@
           a:id="@+id/btn_clear_queue"
           a:layout_width="wrap_content"
           a:layout_height="wrap_content"
-          a:layout_margin="4dp"
+          a:layout_marginStart="4dp"
           a:text="@string/clear_button_text"
           a:textSize="14sp"
           a:visibility="gone" />
@@ -144,7 +145,7 @@
           a:id="@+id/btn_save_queue"
           a:layout_width="wrap_content"
           a:layout_height="wrap_content"
-          a:layout_margin="4dp"
+          a:layout_marginStart="4dp"
           a:text="@string/save_queue_button"
           a:textSize="14sp" />
 
@@ -152,7 +153,7 @@
           a:id="@+id/btn_stop_queue"
           a:layout_width="wrap_content"
           a:layout_height="wrap_content"
-          a:layout_margin="4dp"
+          a:layout_marginStart="4dp"
           a:text="@string/stop_button_text"
           a:textSize="14sp" />
       </LinearLayout>

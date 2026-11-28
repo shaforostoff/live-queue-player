@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:a="http://schemas.android.com/apk/res/android">
+  <item a:top="@dimen/button_visual_inset" a:bottom="@dimen/button_visual_inset"
+    a:drawable="@color/buttonBackground" />
+</layer-list>

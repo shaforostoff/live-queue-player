@@ -332,11 +332,17 @@ public class Service extends android.service.media.MediaBrowserService {
                 newEntries.add(new QueueStore.Entry(e.title, e.location));
             }
             if (audioPlayer == null) {
-                QueueStore.clear(this);
-                QueueStore.save(this, newEntries);
+                // Append, never replace: the saved queue may be a whole prepared set. A browse-mode
+                // track is id-less, one-off playback and stays out of it.
+                if (!sBrowseMode && !newEntries.isEmpty()) {
+                    ArrayList<QueueStore.Entry> stored = QueueStore.load(this);
+                    QueueStore.savePlaybackOffset(this, stored.size()); // a later resume starts here
+                    stored.addAll(newEntries);
+                    QueueStore.save(this, stored);
+                }
                 // Nothing usable in the intent (no stream, an empty playlist file): nothing to play.
                 if (playlistPosition < playlist.size()) playEntryFromPlaylist();
-            } else {
+            } else if (!sBrowseMode) {
                 ArrayList<QueueStore.Entry> stored = QueueStore.load(this);
                 stored.addAll(newEntries);
                 QueueStore.save(this, stored);

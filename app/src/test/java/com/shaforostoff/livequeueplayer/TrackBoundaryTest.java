@@ -424,6 +424,21 @@ public class TrackBoundaryTest {
     // --- harness ---------------------------------------------------------------------------------
 
     /** Seed and start a queue of {@code n} file:// tracks through the real external-start path. */
+    @Test
+    public void externalShare_appendsToTheSavedQueue_browseLeavesItAlone() {
+        persistQueue(1, 2);
+        startQueue(1);                    // an ACTION_SEND_MULTIPLE share, nothing playing
+        assertEquals("a share must not wipe the saved queue", 3, QueueStore.load(service).size());
+        assertEquals("resume starts at the shared track", 2, QueueStore.loadPlaybackOffset(service));
+
+        sendSelf(Launcher.KILL);
+        Intent browse = new Intent(Intent.ACTION_SEND_MULTIPLE);
+        browse.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris(1));
+        browse.putExtra(Service.EXTRA_BROWSE_MODE, true);
+        service.onStartCommand(browse, 0, nextId());
+        assertEquals(3, QueueStore.load(service).size());
+    }
+
     private void startQueue(int n) {
         Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
         i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris(n));

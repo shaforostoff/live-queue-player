@@ -60,4 +60,42 @@ public class QueueStoreTest {
     assertFalse(settings().contains(QueueStore.KEY_QUEUE));
     assertFalse(settings().contains("playback_offset"));
   }
+
+  private void saveAbcd() {
+    List<QueueStore.Entry> q = new ArrayList<>();
+    for (String n : new String[]{"a", "b", "c", "d"}) {
+      q.add(new QueueStore.Entry(n, Uri.parse("file:///" + n + ".mp3"), n.charAt(0) - 'a' + 1));
+    }
+    QueueStore.save(context, q);
+    QueueStore.savePlaybackOffset(context, 1); // the Service saves the playing row: b
+  }
+
+  private String names() {
+    StringBuilder sb = new StringBuilder();
+    for (QueueStore.Entry e : QueueStore.load(context)) sb.append(e.name);
+    return sb.toString();
+  }
+
+  @Test
+  public void clearAboveKeepsThePlayingTrackAfterAnAdvance() {
+    saveAbcd();
+    QueueStore.clearAbove(context, 2); // b plays
+    assertEquals("bcd", names());
+    assertEquals(0, QueueStore.loadPlaybackOffset(context));
+  }
+
+  @Test
+  public void clearBelowKeepsUpToThePlayingTrack() {
+    saveAbcd();
+    QueueStore.clearBelow(context, 2);
+    assertEquals("ab", names());
+  }
+
+  @Test
+  public void clearWithAnUnknownIdChangesNothing() {
+    saveAbcd();
+    QueueStore.clearAbove(context, -1);
+    QueueStore.clearBelow(context, 99);
+    assertEquals("abcd", names());
+  }
 }

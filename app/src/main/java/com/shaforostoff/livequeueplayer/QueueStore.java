@@ -165,6 +165,34 @@ final class QueueStore {
         return prefs(context).getInt(KEY_ANCHOR_ID, 0);
     }
 
+    /**
+     * Drops the rows before the one with {@code currentEntryId}, which becomes row 0 (and the
+     * playback offset). Nothing changes when no row has that id.
+     */
+    static void clearAbove(Context context, int currentEntryId) {
+        ArrayList<Entry> entries = load(context);
+        int current = indexOfId(entries, currentEntryId);
+        if (current <= 0) return;
+        save(context, entries.subList(current, entries.size()));
+        savePlaybackOffset(context, 0);
+    }
+
+    /** Drops the rows after the one with {@code currentEntryId}. Nothing changes when no row has that id. */
+    static void clearBelow(Context context, int currentEntryId) {
+        ArrayList<Entry> entries = load(context);
+        int current = indexOfId(entries, currentEntryId);
+        if (current < 0 || current + 1 >= entries.size()) return;
+        save(context, entries.subList(0, current + 1));
+    }
+
+    private static int indexOfId(List<Entry> entries, int id) {
+        if (id <= 0) return -1;
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).id == id) return i;
+        }
+        return -1;
+    }
+
     static void clear(Context context) {
         SharedPreferences.Editor edit = prefs(context).edit();
         edit.remove(KEY_QUEUE);

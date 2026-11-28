@@ -179,13 +179,8 @@ public class Launcher extends Activity {
         clearIntent.putExtra(Launcher.TYPE, Launcher.CLEAR_PLAYED_QUEUE);
         startService(clearIntent);
 
-        int offset = QueueStore.loadPlaybackOffset(this);
-        int removeBefore = offset + Service.sCurrentIndex; // persisted index of current track
-        java.util.ArrayList<QueueStore.Entry> entries = QueueStore.load(this);
-        if (removeBefore > 0 && removeBefore < entries.size()) {
-            QueueStore.save(this, entries.subList(removeBefore, entries.size()));
-            QueueStore.savePlaybackOffset(this, 0);
-        }
+        // By entry id: the saved offset already names the playing row, so adding the index skipped past it.
+        QueueStore.clearAbove(this, Service.sCurrentEntryId);
         Toast.makeText(this, R.string.played_cleared_toast, Toast.LENGTH_SHORT).show();
     }
 
@@ -199,12 +194,7 @@ public class Launcher extends Activity {
         clearIntent.putExtra(Launcher.TYPE, Launcher.CLEAR_QUEUE);
         startService(clearIntent);
 
-        int offset = QueueStore.loadPlaybackOffset(this);
-        int keepUpTo = offset + Service.sCurrentIndex + 1;
-        java.util.ArrayList<QueueStore.Entry> entries = QueueStore.load(this);
-        if (keepUpTo < entries.size()) {
-            QueueStore.save(this, entries.subList(0, keepUpTo));
-        }
+        QueueStore.clearBelow(this, Service.sCurrentEntryId);
         Toast.makeText(this, R.string.upcoming_cleared_toast, Toast.LENGTH_SHORT).show();
     }
 

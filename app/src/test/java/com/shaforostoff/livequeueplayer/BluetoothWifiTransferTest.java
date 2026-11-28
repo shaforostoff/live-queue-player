@@ -81,6 +81,5 @@ public class BluetoothWifiTransferTest {
     @Override public void onFileChunk(byte[] frame) { queue.add("chunk " + BluetoothQueueBridge.fileChunkId(frame)); }
     @Override public void onLinkUp() { queue.add("up"); }
     @Override public void onLinkLost() { queue.add("lost"); }
-    @Override public void onLinkAbandoned() { queue.add("abandoned"); }
   }
 }

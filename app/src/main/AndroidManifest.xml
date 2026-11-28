@@ -39,15 +39,6 @@
       </intent-filter>
     </service>
 
-    <!-- FileTransferService (keeps a Bluetooth file push going while the app is in the
-         background) is off: to bring it back, uncomment this service, re-add the
-         FOREGROUND_SERVICE_CONNECTED_DEVICE uses-permission, and flip FileTransferService.ENABLED.
-    <service
-      a:name=".FileTransferService"
-      a:exported="false"
-      a:foregroundServiceType="connectedDevice" />
-    -->
-
     <activity
       a:name=".FileBrowserQueueActivity"
       a:exported="false"

@@ -740,12 +740,17 @@ final class BluetoothQueueBridge implements BluetoothFileLink {
         return buf.toByteArray();
     }
 
-    private static byte[] decompress(byte[] data) throws IOException {
+    static byte[] decompress(byte[] data) throws IOException {
         try (GZIPInputStream gz = new GZIPInputStream(new ByteArrayInputStream(data));
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] tmp = new byte[4096];
             int n;
-            while ((n = gz.read(tmp)) != -1) out.write(tmp, 0, n);
+            while ((n = gz.read(tmp)) != -1) {
+                out.write(tmp, 0, n);
+                // Unbounded, a small frame could expand past the heap; the OutOfMemoryError is not
+                // an Exception, so it would escape the read loop and kill the process mid-set.
+                if (out.size() > MAX_FRAME_BYTES) throw new IOException("Inflated frame too big");
+            }
             return out.toByteArray();
         }
     }

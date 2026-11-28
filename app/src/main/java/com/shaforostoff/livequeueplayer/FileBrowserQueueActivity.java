@@ -134,7 +134,7 @@ public class FileBrowserQueueActivity extends Activity {
     private ClipDrawable progressClipDrawable;
 
     // -- queue state --------------------------------------------------------
-    private final List<QueueEntry> queueEntries = new ArrayList<>();
+    private final PlayQueue queue = new PlayQueue();
     private QueueAdapter queueAdapter;
     private ListView queueList;
     private TextView queueEmptyHint;
@@ -154,7 +154,6 @@ public class FileBrowserQueueActivity extends Activity {
      *  transition state is abandoned. The confirming update is published synchronously when the
      *  track starts (or playback fails), so this fires only when it was genuinely lost. */
     private static final long QUEUE_TRANSITION_TIMEOUT_MS = 10_000L;
-    private int currentPlayingQueueIndex = -1;
     // Swipe/drag handling for the two lists. Held as fields so per-row refreshes can skip the row
     // currently being swiped instead of clobbering it, and the queue adapter can hide a dragged row.
     private ListGestures fileGestures;
@@ -163,9 +162,6 @@ public class FileBrowserQueueActivity extends Activity {
     private int themeBackgroundColor;
     private int progressTrackColor;
     private int progressFillColor;
-    private int servicePlaybackOffset = 0;
-    /** Entry id of the insert anchor (0 = none): new tracks are inserted above it. */
-    private int anchorEntryId = 0;
     private Button stopButton;
     private Button browserStopButton;
     private View previewVolumeButton;
@@ -346,7 +342,7 @@ public class FileBrowserQueueActivity extends Activity {
 
         queueAdapter = new QueueAdapter();
         queueList.setAdapter(queueAdapter);
-        servicePlaybackOffset = QueueStore.loadPlaybackOffset(this);
+        queue.offset = QueueStore.loadPlaybackOffset(this);
 
         fileFilterInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -386,7 +382,7 @@ public class FileBrowserQueueActivity extends Activity {
                     updateBrowserStopButtonVisibility();
                 }
             } else {
-                boolean queueTrackPlaying = Service.sIsPlaying && !Service.sBrowseMode && currentPlayingQueueIndex >= 0;
+                boolean queueTrackPlaying = Service.sIsPlaying && !Service.sBrowseMode && queue.playing >= 0;
                 if (hasBrowseBehavior() && !isStopFadeInProgress() && !(mode == Mode.BROWSE && queueTrackPlaying)) {
                     playBrowseFile(entry);
                 } else {
@@ -402,8 +398,8 @@ public class FileBrowserQueueActivity extends Activity {
         // -- queue: tap item to play when stopped ----------------------------
         queueList.setOnItemClickListener((parent, view, position, id) -> {
             if (queueGestures.consumeSuppressedClick()) return;
-            if (localQueueShownInRemoteMode && position == currentPlayingQueueIndex && isPlaybackActiveOrFading()) {
-                showLyricsOverlayForQueueEntry(queueEntries.get(position));
+            if (localQueueShownInRemoteMode && position == queue.playing && isPlaybackActiveOrFading()) {
+                showLyricsOverlayForQueueEntry(queue.entries.get(position));
                 return;
             }
             if (mode == Mode.REMOTE_SEND || Service.sBrowseMode) {
@@ -412,8 +408,8 @@ public class FileBrowserQueueActivity extends Activity {
                 playQueueFrom(position, isPlaybackActiveOrFading());
                 return;
             }
-            if (position == currentPlayingQueueIndex && isPlaybackActiveOrFading()) {
-                showLyricsOverlayForQueueEntry(queueEntries.get(position));
+            if (position == queue.playing && isPlaybackActiveOrFading()) {
+                showLyricsOverlayForQueueEntry(queue.entries.get(position));
                 return;
             }
             if (isPausedTrack(position)) {
@@ -431,7 +427,7 @@ public class FileBrowserQueueActivity extends Activity {
             }
         });
         queueGestures = new ListGestures(this, queueList)
-                .swipeIf(pos -> pos != currentPlayingQueueIndex || localQueueShownInRemoteMode)
+                .swipeIf(pos -> pos != queue.playing || localQueueShownInRemoteMode)
                 .onRowTouched(this::labelQueueSwipeHints)
                 // Left swipe removes; mirror the change to a connected client (no-op off-host).
                 .onSwipeLeft(pos -> {
@@ -447,10 +443,10 @@ public class FileBrowserQueueActivity extends Activity {
                     }
                 })
                 // The playing track stays put; others may pass over it only at either end.
-                .enableDrag(pos -> pos != currentPlayingQueueIndex,
-                        target -> target != currentPlayingQueueIndex
-                                || currentPlayingQueueIndex == queueEntries.size() - 1
-                                || currentPlayingQueueIndex == 0,
+                .enableDrag(pos -> pos != queue.playing,
+                        target -> target != queue.playing
+                                || queue.playing == queue.entries.size() - 1
+                                || queue.playing == 0,
                         this::moveQueueItem,
                         (pos, cancelled) -> onQueueDragDropped());
 
@@ -852,7 +848,7 @@ public class FileBrowserQueueActivity extends Activity {
     }
 
     private void promptSaveQueueFilename() {
-        if (queueEntries.isEmpty()) {
+        if (queue.entries.isEmpty()) {
             Toast.makeText(this, R.string.save_queue_empty, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -975,7 +971,7 @@ public class FileBrowserQueueActivity extends Activity {
     private String buildExportPlaylistContent(RelativePathResolver resolver) {
         StringBuilder playlist = new StringBuilder("#EXTM3U\n");
         int exportedCount = 0;
-        for (QueueEntry entry : queueEntries) {
+        for (QueueEntry entry : queue.entries) {
             String relativePath = resolver.resolve(entry.uri);
             if (relativePath == null || relativePath.length() == 0) continue;
             playlist.append(relativePath).append('\n');
@@ -1768,13 +1764,13 @@ public class FileBrowserQueueActivity extends Activity {
 
     private void ensureQueueTagsCachedAsync() {
         int uncachedCount = 0;
-        for (QueueEntry entry : queueEntries) {
+        for (QueueEntry entry : queue.entries) {
             if (!entry.tagsCached && entry.uri != null)
                 uncachedCount++;
         }
         if (uncachedCount == 0) return;
         List<QueueEntry> uncached = new ArrayList<>(uncachedCount);
-        for (QueueEntry entry : queueEntries) {
+        for (QueueEntry entry : queue.entries) {
             if (!entry.tagsCached && entry.uri != null)
                 uncached.add(entry);
         }
@@ -1803,18 +1799,14 @@ public class FileBrowserQueueActivity extends Activity {
         if (entries.isEmpty()) {
             return;
         }
-        int anchorIdx = anchorIndex();
-        insertIntoQueue(anchorIdx >= 0 ? anchorIdx : queueEntries.size(), entries);
+        insertIntoQueue(queue.insertionPoint(), entries);
     }
 
     /** Inserts {@code entries} at row {@code insertAt}, keeping playback state aligned. */
     private void insertIntoQueue(int insertAt, List<QueueEntry> entries) {
-        queueEntries.addAll(insertAt, entries);
-        // Inserting at/before the playing row pushes it (and the service window) down.
-        if (currentPlayingQueueIndex >= 0 && insertAt <= currentPlayingQueueIndex) {
-            currentPlayingQueueIndex += entries.size();
-            setPlaybackOffset(servicePlaybackOffset + entries.size());
-        }
+        int offsetBefore = queue.offset;
+        queue.insert(insertAt, entries);
+        if (queue.offset != offsetBefore) setPlaybackOffset(queue.offset);
         queueAdapter.notifyDataSetChanged();
         // Scroll so the last newly-added track (and the anchor line just below it) is visible.
         scrollTo(queueList, insertAt + entries.size() - 1);
@@ -1829,30 +1821,10 @@ public class FileBrowserQueueActivity extends Activity {
     }
 
     private boolean removeQueueAt(int position) {
-        if (position < 0 || position >= queueEntries.size()) return false;
-        if (position == currentPlayingQueueIndex && trackLoaded()) {
-            return false;
-        }
-        if (anchorEntryId > 0 && queueEntries.get(position).id == anchorEntryId) {
-            anchorEntryId = 0;
-            persistAnchor();
-        }
-        queueEntries.remove(position);
-        boolean playbackActive = trackLoaded();
-        if (playbackActive && currentPlayingQueueIndex >= 0 && position <= currentPlayingQueueIndex) {
-            if (currentPlayingQueueIndex == position) {
-                currentPlayingQueueIndex = -1;
-            } else {
-                currentPlayingQueueIndex--;
-            }
-            if (servicePlaybackOffset > 0) {
-                setPlaybackOffset(servicePlaybackOffset - 1);
-            }
-        } else if (currentPlayingQueueIndex == position) {
-            currentPlayingQueueIndex = -1;
-        } else if (currentPlayingQueueIndex > position) {
-            currentPlayingQueueIndex--;
-        }
+        int anchorBefore = queue.anchorEntryId, offsetBefore = queue.offset;
+        if (!queue.remove(position, trackLoaded())) return false;
+        if (queue.anchorEntryId != anchorBefore) persistAnchor();
+        if (queue.offset != offsetBefore) setPlaybackOffset(queue.offset);
         queueAdapter.notifyDataSetChanged();
         updateQueueHint();
         persistQueue();
@@ -1864,32 +1836,22 @@ public class FileBrowserQueueActivity extends Activity {
 
     // -- insert anchor -------------------------------------------------------
 
-    /** Index of the insert anchor in queueEntries, or -1 if none / not present. */
-    private int anchorIndex() {
-        if (anchorEntryId <= 0) return -1;
-        for (int i = 0; i < queueEntries.size(); i++) {
-            if (queueEntries.get(i).id == anchorEntryId) return i;
-        }
-        return -1;
-    }
-
     private void persistAnchor() {
-        QueueStore.saveAnchor(this, anchorEntryId);
+        QueueStore.saveAnchor(this, queue.anchorEntryId);
     }
 
     /** Sets ({@code entryId > 0}) or clears ({@code 0}) the insert anchor and repaints the queue. */
     private void setAnchor(int entryId) {
-        anchorEntryId = entryId;
+        queue.anchorEntryId = entryId;
         persistAnchor();
         queueAdapter.notifyDataSetChanged();
     }
 
     /** Makes the swiped track the insert anchor, or clears it if it already is. */
     private void toggleAnchor(int position) {
-        if (position < 0 || position >= queueEntries.size()) return;
-        QueueEntry entry = queueEntries.get(position);
-        boolean isAnchor = anchorEntryId > 0 && entry.id == anchorEntryId;
-        setAnchor(isAnchor ? 0 : entry.id);
+        if (!queue.toggleAnchor(position)) return;
+        persistAnchor();
+        queueAdapter.notifyDataSetChanged();
     }
 
     /**
@@ -1900,30 +1862,18 @@ public class FileBrowserQueueActivity extends Activity {
      * update is missed or resolves a step late. Only repaints the row that lost the marker.
      */
     private void clearAnchorIfPlaybackReached() {
-        if (anchorEntryId <= 0 || currentPlayingQueueIndex < 0) return;
-        int ai = anchorIndex();
-        if (ai < 0 || currentPlayingQueueIndex < ai) return;
-        anchorEntryId = 0;
+        int ai = queue.clearAnchorIfPlaybackReached();
+        if (ai < 0) return;
         persistAnchor();
         rebindQueueRow(ai);
     }
 
     private void moveQueueItem(int from, int to) {
-        if (from == to || from < 0 || to < 0
-                || from >= queueEntries.size() || to >= queueEntries.size()) return;
-        queueEntries.add(to, queueEntries.remove(from));
-        if (currentPlayingQueueIndex == from) {
-            currentPlayingQueueIndex = to;
-        } else if (from < to && currentPlayingQueueIndex > from && currentPlayingQueueIndex <= to) {
-            currentPlayingQueueIndex--;
-        } else if (from > to && currentPlayingQueueIndex >= to && currentPlayingQueueIndex < from) {
-            currentPlayingQueueIndex++;
-        }
-        queueAdapter.notifyDataSetChanged();
+        if (queue.move(from, to)) queueAdapter.notifyDataSetChanged();
     }
 
     private void syncServicePendingQueue() {
-        if (currentPlayingQueueIndex < 0 || !canSendServiceIntents()) {
+        if (queue.playing < 0 || !canSendServiceIntents()) {
             return;
         }
 
@@ -1932,26 +1882,26 @@ public class FileBrowserQueueActivity extends Activity {
         // named by its stable id because the edit may have renumbered it.
         Intent intent = new Intent(this, Service.class);
         Launcher.command(intent, Launcher.SET_PENDING_QUEUE);
-        intent.putExtra(Service.EXTRA_CURRENT_ENTRY_ID, queueEntries.get(currentPlayingQueueIndex).id);
+        intent.putExtra(Service.EXTRA_CURRENT_ENTRY_ID, queue.entries.get(queue.playing).id);
         startService(intent);
     }
 
     private void restorePersistedQueue() {
-        queueEntries.clear();
+        queue.entries.clear();
         ArrayList<QueueStore.Entry> persisted = QueueStore.load(this);
         for (QueueStore.Entry entry : persisted) {
-            queueEntries.add(new QueueEntry(entry.name, entry.uri, entry.id));
+            queue.entries.add(new QueueEntry(entry.name, entry.uri, entry.id));
         }
-        anchorEntryId = QueueStore.loadAnchor(this);
-        if (anchorIndex() < 0) anchorEntryId = 0;   // drop a stale anchor whose track is gone
+        queue.anchorEntryId = QueueStore.loadAnchor(this);
+        if (queue.anchorIndex() < 0) queue.anchorEntryId = 0;   // drop a stale anchor whose track is gone
         queueAdapter.notifyDataSetChanged();
         updateQueueHint();
         ensureQueueTagsCachedAsync();
     }
 
     private void persistQueue() {
-        ArrayList<QueueStore.Entry> persisted = new ArrayList<>(queueEntries.size());
-        for (QueueEntry entry : queueEntries) {
+        ArrayList<QueueStore.Entry> persisted = new ArrayList<>(queue.entries.size());
+        for (QueueEntry entry : queue.entries) {
             persisted.add(new QueueStore.Entry(entry.name, entry.uri, entry.id));
         }
         QueueStore.save(this, persisted);
@@ -1982,8 +1932,8 @@ public class FileBrowserQueueActivity extends Activity {
      * other row keeps its offset.
      */
     private void refreshQueuePlaybackRows(int prevIndex) {
-        if (prevIndex != currentPlayingQueueIndex) rebindQueueRow(prevIndex);
-        rebindQueueRow(currentPlayingQueueIndex);
+        if (prevIndex != queue.playing) rebindQueueRow(prevIndex);
+        rebindQueueRow(queue.playing);
     }
 
     /**
@@ -2274,7 +2224,7 @@ public class FileBrowserQueueActivity extends Activity {
     }
 
     private void updateQueueHint() {
-        if (queueEntries.isEmpty()) {
+        if (queue.entries.isEmpty()) {
             int hintRes;
             if (mode == Mode.REMOTE_SEND && !localQueueShownInRemoteMode) {
                 hintRes = R.string.queue_hint_remote;
@@ -2297,11 +2247,11 @@ public class FileBrowserQueueActivity extends Activity {
     }
 
     private void playQueueFrom(int position, boolean forceImmediateRestart) {
-        if (queueEntries.isEmpty()) {
+        if (queue.entries.isEmpty()) {
             Toast.makeText(this, R.string.save_queue_empty, Toast.LENGTH_SHORT).show();
             return;
         }
-        if (position < 0 || position >= queueEntries.size()) {
+        if (position < 0 || position >= queue.entries.size()) {
             return;
         }
 
@@ -2352,7 +2302,7 @@ public class FileBrowserQueueActivity extends Activity {
             dispatchMediaPlayKey();
         }
 
-        currentPlayingQueueIndex = position;
+        queue.playing = position;
         currentTrackPositionMs = 0;
         currentTrackDurationMs = 0;
         // Starting at/after the anchor track clears its anchor status.
@@ -2386,7 +2336,7 @@ public class FileBrowserQueueActivity extends Activity {
 
     private int currentPlayingEntryId() {
         // Prefer the Service's entry id: it is authoritative and updates on every auto-advance,
-        // while currentPlayingQueueIndex is a UI cache that is only maintained while this
+        // while queue.playing is a UI cache that is only maintained while this
         // activity is started (the state listener and 1s poll are torn down in onStop). The
         // Bluetooth bridge keeps answering request_queue while the host screen is off, so serving
         // current_id from the cache reported the previous track to remote clients even after an
@@ -2396,8 +2346,8 @@ public class FileBrowserQueueActivity extends Activity {
             int serviceId = Service.sCurrentEntryId;
             if (serviceId > 0) return serviceId;
         }
-        if (currentPlayingQueueIndex >= 0 && currentPlayingQueueIndex < queueEntries.size())
-            return queueEntries.get(currentPlayingQueueIndex).id;
+        if (queue.playing >= 0 && queue.playing < queue.entries.size())
+            return queue.entries.get(queue.playing).id;
         return -1;
     }
 
@@ -2601,12 +2551,12 @@ public class FileBrowserQueueActivity extends Activity {
             JSONObject response = new JSONObject();
             response.put("type", "queue_state");
             response.put("current_id", currentPlayingEntryId());
-            response.put("anchor_id", anchorEntryId);
+            response.put("anchor_id", queue.anchorEntryId);
             String state = remotePlaybackState();
             response.put("playback_state", state);
             if ("fading".equals(state)) response.put("fade_duration_ms", fadeDurationMs());
             JSONArray tracks = new JSONArray();
-            for (QueueEntry entry : queueEntries) {
+            for (QueueEntry entry : queue.entries) {
                 JSONObject t = new JSONObject();
                 t.put("id", entry.id);
                 boolean clientKnows = maxKnownId > 0
@@ -2631,8 +2581,8 @@ public class FileBrowserQueueActivity extends Activity {
     private void handleRemoteMoveTrack(JSONObject obj) {
         int id = obj.optInt("id", -1);
         int toPos = obj.optInt("to_position", -1);
-        int fromPos = findQueueIndexById(id);
-        if (fromPos < 0 || toPos < 0 || toPos >= queueEntries.size()) return;
+        int fromPos = queue.indexOf(id);
+        if (fromPos < 0 || toPos < 0 || toPos >= queue.entries.size()) return;
         moveQueueItem(fromPos, toPos);
         persistQueue();
         if (trackLoaded()) syncServicePendingQueue();
@@ -2640,15 +2590,15 @@ public class FileBrowserQueueActivity extends Activity {
 
     private void handleRemoteRemoveTrack(JSONObject obj) {
         int id = obj.optInt("id", -1);
-        int pos = findQueueIndexById(id);
+        int pos = queue.indexOf(id);
         if (pos >= 0) removeQueueAt(pos);
     }
 
     private void handleRemoteSetAnchor(JSONObject obj) {
         int id = obj.optInt("id", -1);
         if (id <= 0 || id == currentPlayingEntryId()) return;
-        if (findQueueIndexById(id) < 0) return;
-        setAnchor(anchorEntryId == id ? 0 : id);   // toggle; also repaints the local queue
+        if (queue.indexOf(id) < 0) return;
+        setAnchor(queue.anchorEntryId == id ? 0 : id);   // toggle; also repaints the local queue
     }
 
     private void handleRemotePlayTrack(JSONObject obj) {
@@ -2657,7 +2607,7 @@ public class FileBrowserQueueActivity extends Activity {
             return;
         }
         int id = obj.optInt("id", -1);
-        int pos = findQueueIndexById(id);
+        int pos = queue.indexOf(id);
         if (pos >= 0 && isPausedTrack(pos)) cancelFadeOutAndContinue();
         else if (pos >= 0) playQueueFrom(pos, isStopFadeInProgress());
         // Clear synchronously so pushPlayState() sees "playing" rather than "fading".
@@ -2668,20 +2618,13 @@ public class FileBrowserQueueActivity extends Activity {
         pushPlayState();
     }
 
-    private int findQueueIndexById(int id) {
-        for (int i = 0; i < queueEntries.size(); i++) {
-            if (queueEntries.get(i).id == id) return i;
-        }
-        return -1;
-    }
-
     private void stopPlaybackWithFadeout() {
         if (isStopFadeInProgress()) {
             return;
         }
 
         // Do not show fading UI when nothing is currently playing.
-        if ((!Service.sIsPlaying && !isQueueTransitionActive()) || (currentPlayingQueueIndex < 0 && !Service.sBrowseMode)) {
+        if ((!Service.sIsPlaying && !isQueueTransitionActive()) || (queue.playing < 0 && !Service.sBrowseMode)) {
             applyStopButtonState();
             return;
         }
@@ -2740,7 +2683,7 @@ public class FileBrowserQueueActivity extends Activity {
     private void applyStoppedState() {
         queueTransitionActive = false;
         clearBrowseState();
-        currentPlayingQueueIndex = -1;
+        queue.playing = -1;
         setPlaybackOffset(0);
         resetCurrentTrackProgress();
         applyStopButtonState();
@@ -2752,8 +2695,8 @@ public class FileBrowserQueueActivity extends Activity {
         if (!Service.sBrowseMode) {
             stopPlaybackImmediately();
         }
-        queueEntries.clear();
-        anchorEntryId = 0;   // QueueStore.clear() drops the persisted key below
+        queue.entries.clear();
+        queue.anchorEntryId = 0;   // QueueStore.clear() drops the persisted key below
         queueAdapter.notifyDataSetChanged();
         updateQueueHint();
         QueueStore.clear(this);
@@ -2780,7 +2723,7 @@ public class FileBrowserQueueActivity extends Activity {
         browseFileUri = uri;
         browseNextQueued = false;
         browseNextUri = null;
-        currentPlayingQueueIndex = -1;
+        queue.playing = -1;
         resetCurrentTrackProgress();
         queueAdapter.notifyDataSetChanged();
         fileAdapter.notifyDataSetChanged();
@@ -2891,17 +2834,17 @@ public class FileBrowserQueueActivity extends Activity {
         int insertAt = -1;
         // After the nearest earlier request still in the queue, unless that one has already played.
         for (int id : around[0]) {
-            int i = indexOfQueueEntry(id);
+            int i = queue.indexOf(id);
             if (i < 0) continue;
-            if (i >= currentPlayingQueueIndex) insertAt = i + 1;
+            if (i >= queue.playing) insertAt = i + 1;
             break;
         }
         // Else before the nearest later one, unless that one is playing or has played.
         if (insertAt < 0) {
             for (int id : around[1]) {
-                int i = indexOfQueueEntry(id);
+                int i = queue.indexOf(id);
                 if (i < 0) continue;
-                if (i > currentPlayingQueueIndex) insertAt = i;
+                if (i > queue.playing) insertAt = i;
                 break;
             }
         }
@@ -2936,13 +2879,6 @@ public class FileBrowserQueueActivity extends Activity {
             pendingBackScrollUri = filteredFileEntries.get(first).uri;
         }
         refreshCurrentFolderListing();
-    }
-
-    private int indexOfQueueEntry(int id) {
-        for (int i = 0; i < queueEntries.size(); i++) {
-            if (queueEntries.get(i).id == id) return i;
-        }
-        return -1;
     }
 
     /**
@@ -3264,8 +3200,8 @@ public class FileBrowserQueueActivity extends Activity {
     }
 
     private void sendQueueEntryToRemote(int position) {
-        if (position < 0 || position >= queueEntries.size()) return;
-        QueueEntry entry = queueEntries.get(position);
+        if (position < 0 || position >= queue.entries.size()) return;
+        QueueEntry entry = queue.entries.get(position);
         String title  = entry.tagsCached ? entry.title  : null;
         String artist = entry.tagsCached ? entry.artist : null;
         String date   = entry.tagsCached ? entry.date   : null;
@@ -3291,12 +3227,12 @@ public class FileBrowserQueueActivity extends Activity {
     }
 
     private void sendQueueToRemote() {
-        if (queueEntries.isEmpty()) {
+        if (queue.entries.isEmpty()) {
             Toast.makeText(this, R.string.save_queue_empty, Toast.LENGTH_SHORT).show();
             return;
         }
-        List<BluetoothQueueBridge.TrackRequest> requests = new ArrayList<>(queueEntries.size());
-        for (QueueEntry entry : queueEntries) {
+        List<BluetoothQueueBridge.TrackRequest> requests = new ArrayList<>(queue.entries.size());
+        for (QueueEntry entry : queue.entries) {
             String title  = entry.tagsCached ? entry.title  : null;
             String artist = entry.tagsCached ? entry.artist : null;
             String date   = entry.tagsCached ? entry.date   : null;
@@ -3319,7 +3255,7 @@ public class FileBrowserQueueActivity extends Activity {
 
     /** Row {@code position} is the track the Service holds paused. */
     private boolean isPausedTrack(int position) {
-        return isPlaybackPaused() && queueEntries.get(position).id == Service.sCurrentEntryId;
+        return isPlaybackPaused() && queue.entries.get(position).id == Service.sCurrentEntryId;
     }
 
     private boolean isPlaybackPaused() {
@@ -3423,7 +3359,7 @@ public class FileBrowserQueueActivity extends Activity {
         activityStarted = true;
         sActivityStarted = true;
         restorePersistedQueue();
-        servicePlaybackOffset = QueueStore.loadPlaybackOffset(this);
+        queue.offset = QueueStore.loadPlaybackOffset(this);
         if (Service.sBrowseMode && Service.sCurrentUri != null) {
             browseFileUri = Service.sCurrentUri;
         }
@@ -3454,8 +3390,8 @@ public class FileBrowserQueueActivity extends Activity {
             restoringScroll = null;
         } else {
             scrollToHighlightedFileEntry();
-            if (queueList != null && currentPlayingQueueIndex >= 0) {
-                scrollTo(queueList, currentPlayingQueueIndex);
+            if (queueList != null && queue.playing >= 0) {
+                scrollTo(queueList, queue.playing);
             }
         }
         if (mode == Mode.REMOTE_SEND && remoteQueueController != null) {
@@ -3477,7 +3413,7 @@ public class FileBrowserQueueActivity extends Activity {
         if (fileBrowserPreviewingUri != null && !PreviewManager.isPreviewActive) {
             resetFileBrowserPreview();
         }
-        int prevPlayingIndex = currentPlayingQueueIndex;
+        int prevPlayingIndex = queue.playing;
         int serviceIndex = Service.sCurrentIndex;
         Uri serviceUri = Service.sCurrentUri;
         currentTrackPositionMs = Service.sPlaybackPositionMs;
@@ -3494,7 +3430,7 @@ public class FileBrowserQueueActivity extends Activity {
                 return;
             }
             clearBrowseState();
-            currentPlayingQueueIndex = -1;
+            queue.playing = -1;
             if (isStopFadeInProgress()) {
                 onFadeOutFinished();
             } else {
@@ -3502,7 +3438,7 @@ public class FileBrowserQueueActivity extends Activity {
                 resetCurrentTrackProgress();
             }
         } else if (Service.sBrowseMode) {
-            currentPlayingQueueIndex = -1;
+            queue.playing = -1;
             // Only the update for the track we actually asked for ends the transition. A progress
             // update for the outgoing track can still be in flight when playBrowseFile() arms
             // browseTransitionActive. Clearing the flag on that stale update lets the KILL's
@@ -3526,10 +3462,10 @@ public class FileBrowserQueueActivity extends Activity {
             }
         } else {
             queueTransitionActive = false;
-            currentPlayingQueueIndex = resolvePlayingQueueIndex(Service.sCurrentEntryId, serviceIndex, serviceUri);
-            if (currentPlayingQueueIndex >= 0 && currentPlayingQueueIndex != prevPlayingIndex
+            queue.playing = resolvePlayingQueueIndex(Service.sCurrentEntryId, serviceIndex, serviceUri);
+            if (queue.playing >= 0 && queue.playing != prevPlayingIndex
                     && restoringScroll == null) {
-                scrollTo(queueList, currentPlayingQueueIndex);
+                scrollTo(queueList, queue.playing);
             }
         }
         clearAnchorIfPlaybackReached();
@@ -3559,7 +3495,7 @@ public class FileBrowserQueueActivity extends Activity {
     }
 
     private void setPlaybackOffset(int offset) {
-        servicePlaybackOffset = offset;
+        queue.offset = offset;
         QueueStore.savePlaybackOffset(this, offset);
     }
 
@@ -3599,7 +3535,7 @@ public class FileBrowserQueueActivity extends Activity {
         // As the remote host, state observation must outlive the visible activity: the app-scoped
         // Bluetooth bridge keeps delivering client commands while the screen is off, and those
         // handlers serve state derived from fields (queueTransitionActive,
-        // currentPlayingQueueIndex) that only the state listener and the 1s poll keep in sync — and the
+        // queue.playing) that only the state listener and the 1s poll keep in sync — and the
         // poll is also what pushes play_state changes (auto-advance, fade finishing) to the
         // client. Tearing them down froze that state mid-session: the client was never told about
         // advances, and a play_track processed while stopped left queueTransitionActive stuck
@@ -3645,46 +3581,43 @@ public class FileBrowserQueueActivity extends Activity {
     }
 
     private int resolvePlayingQueueIndex(int entryId, int serviceIndex, Uri currentUri) {
-        if (queueEntries.isEmpty()) {
+        if (queue.entries.isEmpty()) {
             return -1;
         }
 
-        if (entryId > 0) {
-            for (int i = 0; i < queueEntries.size(); i++) {
-                if (queueEntries.get(i).id == entryId) return i;
-            }
-        }
+        int byId = queue.indexOf(entryId);
+        if (byId >= 0) return byId;
 
-        int candidate = servicePlaybackOffset + serviceIndex;
-        if (currentUri != null && candidate >= 0 && candidate < queueEntries.size()) {
-            Uri candidateUri = queueEntries.get(candidate).uri;
+        int candidate = queue.offset + serviceIndex;
+        if (currentUri != null && candidate >= 0 && candidate < queue.entries.size()) {
+            Uri candidateUri = queue.entries.get(candidate).uri;
             if (currentUri.equals(candidateUri)) {
                 return candidate;
             }
-        } else if (currentUri == null && candidate >= 0 && candidate < queueEntries.size()) {
+        } else if (currentUri == null && candidate >= 0 && candidate < queue.entries.size()) {
             return candidate;
         }
 
         if (currentUri != null) {
-            int maxDistance = queueEntries.size();
+            int maxDistance = queue.entries.size();
             for (int distance = 1; distance <= maxDistance; distance++) {
                 int lower = candidate - distance;
-                if (lower >= 0 && lower < queueEntries.size() && currentUri.equals(queueEntries.get(lower).uri)) {
+                if (lower >= 0 && lower < queue.entries.size() && currentUri.equals(queue.entries.get(lower).uri)) {
                     return lower;
                 }
                 int upper = candidate + distance;
-                if (upper >= 0 && upper < queueEntries.size() && currentUri.equals(queueEntries.get(upper).uri)) {
+                if (upper >= 0 && upper < queue.entries.size() && currentUri.equals(queue.entries.get(upper).uri)) {
                     return upper;
                 }
             }
-            for (int i = 0; i < queueEntries.size(); i++) {
-                if (currentUri.equals(queueEntries.get(i).uri)) {
+            for (int i = 0; i < queue.entries.size(); i++) {
+                if (currentUri.equals(queue.entries.get(i).uri)) {
                     return i;
                 }
             }
         }
 
-        return (candidate >= 0 && candidate < queueEntries.size()) ? candidate : -1;
+        return (candidate >= 0 && candidate < queue.entries.size()) ? candidate : -1;
     }
 
 
@@ -3951,8 +3884,8 @@ public class FileBrowserQueueActivity extends Activity {
     private final class QueueAdapter extends BaseAdapter {
         private final LayoutInflater inflater = LayoutInflater.from(FileBrowserQueueActivity.this);
 
-        @Override public int  getCount()              { return queueEntries.size(); }
-        @Override public QueueEntry getItem(int pos)  { return queueEntries.get(pos); }
+        @Override public int  getCount()              { return queue.entries.size(); }
+        @Override public QueueEntry getItem(int pos)  { return queue.entries.get(pos); }
         @Override public long getItemId(int pos)      { return pos; }
 
         @Override
@@ -3966,17 +3899,17 @@ public class FileBrowserQueueActivity extends Activity {
                 vh = (ViewHolder) convertView.getTag();
             }
 
-            QueueEntry entry = queueEntries.get(position);
+            QueueEntry entry = queue.entries.get(position);
             vh.content.setTranslationX(0);
             convertView.setAlpha(position == queueGestures.dragPosition() ? 0f : 1.0f);
 
-            boolean isAnchor = anchorEntryId > 0 && entry.id == anchorEntryId;
+            boolean isAnchor = queue.anchorEntryId > 0 && entry.id == queue.anchorEntryId;
             if (vh.anchorMarker != null) {
                 vh.anchorMarker.setVisibility(isAnchor ? View.VISIBLE : View.GONE);
                 if (isAnchor) vh.anchorMarker.setBackgroundColor(progressFillColor);
             }
 
-            boolean isCurrentTrack = position == currentPlayingQueueIndex
+            boolean isCurrentTrack = position == queue.playing
                     && isPlaybackActiveOrFading();
             if (isCurrentTrack) {
                 float progress = 0f;

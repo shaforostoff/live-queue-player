@@ -80,6 +80,10 @@ public class Launcher extends Activity {
                 bluetoothButton.setVisibility(View.GONE);
             }
             int preferred = AudioOutputRouter.getPreferredOutput(this);
+            // keep a saved 3.5mm choice visible so it can be switched away from
+            if (preferred != AudioOutputRouter.OUTPUT_WIRED && !AudioOutputRouter.mayHaveWiredSocket(this)) {
+                findViewById(R.id.output_wired).setVisibility(View.GONE);
+            }
             switch (preferred) {
                 case AudioOutputRouter.OUTPUT_BLUETOOTH -> outputGroup.check(R.id.output_bluetooth);
                 case AudioOutputRouter.OUTPUT_WIRED -> outputGroup.check(R.id.output_wired);

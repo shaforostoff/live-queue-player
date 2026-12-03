@@ -191,6 +191,21 @@ final class AudioOutputRouter {
         );
     }
 
+    /**
+     * Whether the phone may have a 3.5mm socket. There is no public API for the socket itself;
+     * API 34+ exposes the output types the audio policy declares, older versions can't tell.
+     */
+    static boolean mayHaveWiredSocket(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true;
+        AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return true;
+        if (findWired(am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) != null) return true;
+        var types = am.getSupportedDeviceTypes(AudioManager.GET_DEVICES_OUTPUTS);
+        return types.contains(AudioDeviceInfo.TYPE_WIRED_HEADSET)
+            || types.contains(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+            || types.contains(AudioDeviceInfo.TYPE_AUX_LINE);
+    }
+
     @SuppressLint("InlinedApi")
     private static AudioDeviceInfo findWired(AudioDeviceInfo[] outputs) {
         return findFirst(outputs,

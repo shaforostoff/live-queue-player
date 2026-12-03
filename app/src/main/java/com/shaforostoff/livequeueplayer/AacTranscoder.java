@@ -157,21 +157,28 @@ final class AacTranscoder {
                     }
                 }
             }
-            int out = encoder.dequeueOutputBuffer(info, TIMEOUT_US);
-            if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                if (track >= 0) throw new IOException("format changed twice");
-                track = muxer.addTrack(encoder.getOutputFormat());
-                muxer.start();
-            } else if (out >= 0) {
-                boolean config = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
-                if (!config && info.size > 0) {
-                    if (track < 0) throw new IOException("data before format");
-                    ByteBuffer data = encoder.getOutputBuffer(out);
-                    data.position(info.offset).limit(info.offset + info.size);
-                    muxer.writeSampleData(track, data, info);
+            // Drain everything ready: one input buffer makes ~4 AAC frames, and taking one per
+            // pass left the encoder stalled on full output slots, paced by the timeouts (measured
+            // on the Xperia 10 V: 1.8x realtime, against 15x draining it all).
+            while (true) {
+                int out = encoder.dequeueOutputBuffer(info, inputDone ? TIMEOUT_US : 0);
+                if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    if (track >= 0) throw new IOException("format changed twice");
+                    track = muxer.addTrack(encoder.getOutputFormat());
+                    muxer.start();
+                } else if (out >= 0) {
+                    boolean config = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
+                    if (!config && info.size > 0) {
+                        if (track < 0) throw new IOException("data before format");
+                        ByteBuffer data = encoder.getOutputBuffer(out);
+                        data.position(info.offset).limit(info.offset + info.size);
+                        muxer.writeSampleData(track, data, info);
+                    }
+                    encoder.releaseOutputBuffer(out, false);
+                    if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return track >= 0;
+                } else {
+                    break;
                 }
-                encoder.releaseOutputBuffer(out, false);
-                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return track >= 0;
             }
             int percent = decoder.durationUs > 0
                     ? (int) Math.min(99, decoder.positionUs * 100 / decoder.durationUs) : 0;

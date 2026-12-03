@@ -90,6 +90,7 @@
   <string name="bt_not_available">Bluetooth no está disponible en este dispositivo</string>
   <string name="bt_no_paired_devices">No se encontraron dispositivos Bluetooth emparejados</string>
   <string name="bt_select_server_device">Selecciona el dispositivo servidor</string>
+  <string name="bt_pair_new_device">Emparejar nuevo dispositivo…</string>
   <string name="bt_connect_remembered">Conectar al recordado</string>
   <string name="bt_device_paired">Nuevo dispositivo emparejado: %s</string>
   <string name="bt_device_unpaired">Dispositivo desemparejado: %s</string>

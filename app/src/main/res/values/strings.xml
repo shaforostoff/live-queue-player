@@ -94,6 +94,7 @@
   <string name="bt_not_available">Bluetooth is not available on this device</string>
   <string name="bt_no_paired_devices">No paired Bluetooth devices found</string>
   <string name="bt_select_server_device">Select server device</string>
+  <string name="bt_pair_new_device">Pair new device…</string>
   <string name="bt_connect_remembered">Connect remembered</string>
   <string name="bt_device_paired">New device paired: %s</string>
   <string name="bt_device_unpaired">Device unpaired: %s</string>

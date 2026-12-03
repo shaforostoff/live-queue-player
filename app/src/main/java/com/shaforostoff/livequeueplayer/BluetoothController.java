@@ -253,12 +253,16 @@ class BluetoothController {
         if (bluetoothAdapter == null) return;
 
         Set<BluetoothDevice> bondedDevices = bluetoothAdapter.getBondedDevices();
-        if (bondedDevices == null || bondedDevices.isEmpty()) {
+        ArrayList<BluetoothDevice> devices = new ArrayList<>();
+        if (bondedDevices != null) {
+            for (BluetoothDevice device : bondedDevices) {
+                if (couldBeServer(device)) devices.add(device);
+            }
+        }
+        if (devices.isEmpty()) {
             Toast.makeText(activity, R.string.bt_no_paired_devices, Toast.LENGTH_LONG).show();
-            return;
         }
 
-        ArrayList<BluetoothDevice> devices = new ArrayList<>(bondedDevices);
         ArrayList<String> items = new ArrayList<>();
         int selectedIndex = -1;
 
@@ -292,8 +296,44 @@ class BluetoothController {
         }
 
         devicePickerDialog = builder.create();
+        android.widget.ListView list = devicePickerDialog.getListView();
+        android.widget.TextView pairNew = (android.widget.TextView) activity.getLayoutInflater()
+                .inflate(android.R.layout.simple_list_item_1, list, false);
+        pairNew.setText(R.string.bt_pair_new_device);
+        list.addFooterView(pairNew, null, true);
+        // replaces the dialog's own listener: the footer must keep the picker open, so a device
+        // paired in Settings shows up here via the bonding receiver when the user comes back
+        AlertDialog pickerDialog = devicePickerDialog;
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            if (position < devices.size()) {
+                pickerDialog.dismiss();
+                connectToServer(devices.get(position));
+            } else {
+                openPairingSettings();
+            }
+        });
         devicePickerDialog.show();
         registerBondingReceiver(devices, items, adapter);
+    }
+
+    /** The server is another phone (or tablet) running this app; earbuds, speakers, watches and cars never are. */
+    private boolean couldBeServer(BluetoothDevice device) {
+        if (device.getAddress() != null && device.getAddress().equals(targetDeviceAddress)) return true;
+        android.bluetooth.BluetoothClass btClass = device.getBluetoothClass();
+        if (btClass == null) return true;
+        int major = btClass.getMajorDeviceClass();
+        return major == android.bluetooth.BluetoothClass.Device.Major.PHONE
+                || major == android.bluetooth.BluetoothClass.Device.Major.COMPUTER // tablets report this
+                || major == android.bluetooth.BluetoothClass.Device.Major.UNCATEGORIZED;
+    }
+
+    private void openPairingSettings() {
+        // the "Pair new device" screen is not a public action; plain Bluetooth settings is the fallback
+        try {
+            activity.startActivity(new Intent("android.settings.BLUETOOTH_PAIRING_SETTINGS"));
+        } catch (android.content.ActivityNotFoundException e) {
+            activity.startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS));
+        }
     }
 
     private void connectToServer(BluetoothDevice device) {
@@ -317,7 +357,7 @@ class BluetoothController {
                 BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
                 int bondState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE);
                 String deviceName = device != null && device.getName() != null ? device.getName() : activity.getString(R.string.unknown_device);
-                if (device != null && bondState == BluetoothDevice.BOND_BONDED) {
+                if (device != null && bondState == BluetoothDevice.BOND_BONDED && couldBeServer(device)) {
                     boolean exists = false;
                     for (BluetoothDevice d : devices) {
                         if (d.getAddress().equals(device.getAddress())) { exists = true; break; }

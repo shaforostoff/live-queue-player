@@ -328,10 +328,11 @@ class BluetoothController {
     }
 
     private void openPairingSettings() {
-        // the "Pair new device" screen is not a public action; plain Bluetooth settings is the fallback
+        // the "Pair new device" screen is not a public action, and AOSP guards it with BLUETOOTH_SCAN,
+        // which this app doesn't hold; plain Bluetooth settings is the fallback for both
         try {
             activity.startActivity(new Intent("android.settings.BLUETOOTH_PAIRING_SETTINGS"));
-        } catch (android.content.ActivityNotFoundException e) {
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
             activity.startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS));
         }
     }

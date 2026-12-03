@@ -38,6 +38,7 @@ final class AiffMediaDataSource extends MediaDataSource {
     private final long pcmLength;
     private final int bytesPerSample;
     private final boolean littleEndian;
+    private final int byteRate;
     private ByteBuffer scratch = ByteBuffer.allocate(0);
 
     // Extension-based on purpose: a ContentResolver.getType() query would block the main thread.
@@ -107,6 +108,7 @@ final class AiffMediaDataSource extends MediaDataSource {
             long length = Math.min(Math.min(ssndSize, fileSize - ssndStart), MAX_WAV_PCM);
             pcmLength = Math.max(0, length - length % frameSize);
             pcmStart = ssndStart;
+            byteRate = sampleRate * frameSize;
 
             writeAscii(wavHeader, 0, "RIFF");
             writeInt32LE(wavHeader, 4, (int) (36 + pcmLength));
@@ -125,6 +127,11 @@ final class AiffMediaDataSource extends MediaDataSource {
             in.close();
             throw e;
         }
+    }
+
+    /** Duration of the PCM served, in ms. */
+    long durationMs() {
+        return pcmLength * 1000 / byteRate;
     }
 
     @Override

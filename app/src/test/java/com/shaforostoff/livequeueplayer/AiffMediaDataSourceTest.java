@@ -76,6 +76,16 @@ public class AiffMediaDataSourceTest {
   }
 
   @Test
+  public void durationIsReadFromThePcmLength() throws Exception {
+    // Half a second of 44.1 kHz stereo 16-bit: what the send offer prices compression with.
+    Uri uri = write(aiff(false, null, 2, 16, ramp(4 * 22050), false));
+    try (AiffMediaDataSource src = new AiffMediaDataSource(context, uri)) {
+      assertEquals(500, src.durationMs());
+    }
+    assertEquals(500, AacTranscoder.durationMs(context, uri));
+  }
+
+  @Test
   public void rejectsUnsupportedCompression() throws Exception {
     Uri uri = write(aiff(true, "fl32", 2, 32, ramp(16), false));
     assertThrows(IOException.class, () -> new AiffMediaDataSource(context, uri));

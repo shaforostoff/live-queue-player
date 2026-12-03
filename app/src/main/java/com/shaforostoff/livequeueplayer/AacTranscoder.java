@@ -46,6 +46,14 @@ final class AacTranscoder {
 
     /** The track's duration in ms, or -1 if unknown. Any thread but the UI; it opens the file. */
     static long durationMs(Context context, Uri uri) {
+        // The platform retriever can't parse AIFF, which would rule it out of compressing.
+        if (AiffMediaDataSource.isAiff(uri)) {
+            try (AiffMediaDataSource aiff = new AiffMediaDataSource(context, uri)) {
+                return aiff.durationMs();
+            } catch (Exception e) {
+                return -1;
+            }
+        }
         MediaMetadataRetriever r = new MediaMetadataRetriever();
         try (ParcelFileDescriptor pfd = context.getContentResolver().openFileDescriptor(uri, "r")) {
             if (pfd == null) return -1;

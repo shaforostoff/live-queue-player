@@ -159,6 +159,9 @@ final class AudioOutputRouter {
     static void applyPreferredOutput(Context context, MediaPlayer player) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return;
         AudioDeviceInfo device = sResolvedPrimary;
+        // A pinned prelisten track drags unpinned media of the same strategy onto its device
+        // (audio policy follows any active explicit route), so pin the music too.
+        if (device == null && sResolvedSecondary != null) device = sResolvedMain;
         if (device != null) {
             player.setPreferredDevice(device);
         }

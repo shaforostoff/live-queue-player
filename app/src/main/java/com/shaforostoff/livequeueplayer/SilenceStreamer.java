@@ -108,6 +108,10 @@ final class SilenceStreamer {
                     .setAudioFormat(format)
                     .setBufferSizeInBytes(minBuffer * 4)
                     .setTransferMode(AudioTrack.MODE_STREAM)
+                    // Keep off the music's deep_buffer output: one output feeds one device, and the
+                    // last-started client's preferred device wins, so sharing it pulled the music
+                    // to the preview earbuds (seen with USB DAC + A2DP on a Motorola edge 60 fusion).
+                    .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
                     .build();
         } catch (Exception ignored) {
             return;

@@ -177,7 +177,7 @@ final class AudioOutputRouter {
      * Phones whose audio hardware plays one device at a time although Android reports each track on
      * its own (MediaTek with Bluetooth offload). Apps can't see that, so it is listed by model.
      */
-    private static final String[] SINGLE_DEVICE_MODELS = {"motorola edge 60 fusion"};
+    private static final String[] SINGLE_DEVICE_MODELS = {"motorola edge 60 fusion", "motorola edge 60 neo"};
 
     static boolean isKnownSingleDevicePhone() {
         for (String model : SINGLE_DEVICE_MODELS) {

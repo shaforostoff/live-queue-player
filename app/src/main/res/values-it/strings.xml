@@ -97,4 +97,5 @@
   <string name="unknown_device">Sconosciuto</string>
   <string name="swipe_hint_remove">Rimuovi →</string>
   <string name="swipe_hint_send">← Invia</string>
+  <string name="single_device_audio">Questo telefono non può riprodurre su due uscite insieme, quindi il preascolto condivide l\'uscita della musica</string>
 </resources>

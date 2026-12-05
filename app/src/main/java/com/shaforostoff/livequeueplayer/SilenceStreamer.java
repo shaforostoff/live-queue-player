@@ -138,8 +138,17 @@ final class SilenceStreamer {
         // it lands anywhere but the preview output; the topology callback then restarts or stops it.
         AudioRouting.OnRoutingChangedListener onRerouted = router -> {
             try {
-                routedToPreview = onPreviewOutput(router.getRoutedDevice(), secondary, secondaryIsDefault);
+                AudioDeviceInfo routed = router.getRoutedDevice();
+                routedToPreview = onPreviewOutput(routed, secondary, secondaryIsDefault);
                 trackRef.setVolume(gain());
+                // Landed on the music's device while its own is still there: the hardware can't split.
+                Context ctx = sAppContext;
+                AudioDeviceInfo music = AudioOutputRouter.sResolvedMain;
+                if (!routedToPreview && secondary != null && ctx != null && music != null
+                        && AudioOutputRouter.contains(new AudioDeviceInfo[]{routed}, music)
+                        && AudioOutputRouter.isConnected(ctx, secondary)) {
+                    AudioOutputRouter.warnSingleDevice(ctx, "prelisten moved to type " + routed.getType());
+                }
             } catch (Exception ignored) {
             }
         };

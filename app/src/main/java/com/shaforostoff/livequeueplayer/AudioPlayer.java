@@ -91,6 +91,16 @@ class AudioPlayer extends Thread implements MediaPlayer.OnCompletionListener, Pl
     }
     AudioOutputRouter.applyPreferredOutput(service, mediaPlayer);
     mainOutput = AudioOutputRouter.sResolvedMain; // the Service resolved routing just before
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      mediaPlayer.addOnRoutingChangedListener(router -> {
+        AudioDeviceInfo routed = router.getRoutedDevice();
+        AudioDeviceInfo want = mainOutput;
+        // Only a collapse while the prelisten runs and the music's device is still there.
+        if (released || routed == null || want == null || !SilenceStreamer.isActive) return;
+        if (AudioOutputRouter.contains(new AudioDeviceInfo[]{routed}, want)) return;
+        if (AudioOutputRouter.isConnected(service, want)) AudioOutputRouter.warnSingleDevice(service, "music moved to type " + routed.getType());
+      }, new Handler(Looper.getMainLooper()));
+    }
     baseGain = new MetadataExtractor(service.getContentResolver()).readReplayGain(location);
 
     mediaPlayer.setAudioAttributes(

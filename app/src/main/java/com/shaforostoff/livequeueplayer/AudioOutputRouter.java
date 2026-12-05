@@ -7,6 +7,10 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.widget.Toast;
 final class AudioOutputRouter {
 
     static final int OUTPUT_DEFAULT = 0;
@@ -165,6 +169,40 @@ final class AudioOutputRouter {
         if (device != null) {
             player.setPreferredDevice(device);
         }
+    }
+
+    private static volatile boolean sWarnedSingleDevice;
+
+    /**
+     * Phones whose audio hardware plays one device at a time although Android reports each track on
+     * its own (MediaTek with Bluetooth offload). Apps can't see that, so it is listed by model.
+     */
+    private static final String[] SINGLE_DEVICE_MODELS = {"motorola edge 60 fusion"};
+
+    static boolean isKnownSingleDevicePhone() {
+        for (String model : SINGLE_DEVICE_MODELS) {
+            if (model.equalsIgnoreCase(Build.MODEL)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Android moved the music or the prelisten onto the other's device although each is pinned.
+     * Nothing the app can fix, so say so once per process.
+     */
+    static void warnSingleDevice(Context context, String why) {
+        if (sWarnedSingleDevice) return;
+        sWarnedSingleDevice = true;
+        Log.w("AudioOutputRouter", "music and prelisten share one device: " + why);
+        Context app = context.getApplicationContext();
+        new Handler(Looper.getMainLooper()).post(() ->
+                Toast.makeText(app, R.string.single_device_audio, Toast.LENGTH_LONG).show());
+    }
+
+    /** Whether {@code device} is still connected; a route change while it leaves is no collapse. */
+    static boolean isConnected(Context context, AudioDeviceInfo device) {
+        AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        return am != null && contains(am.getDevices(AudioManager.GET_DEVICES_OUTPUTS), device);
     }
 
     /** Freeze {@link #sAudioPreviewAvailableAtTrackStart} for the track about to start. */

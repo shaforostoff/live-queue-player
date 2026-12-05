@@ -132,6 +132,7 @@
   <string name="eq_setup_q">Q</string>
   <string name="eq_q_value">%.1f</string>
   <string name="eq_off">off</string>
+  <string name="single_device_audio">This phone can\'t play to two outputs at once, so prelisten shares the music\'s output</string>
 </resources>
 
 

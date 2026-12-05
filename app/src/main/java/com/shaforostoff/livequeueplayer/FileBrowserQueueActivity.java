@@ -235,6 +235,12 @@ public class FileBrowserQueueActivity extends Activity {
         super.onCreate(savedInstanceState);
         restoringScroll = savedInstanceState;
         setContentView(R.layout.activity_file_browser_queue);
+        // Every entry to local DJ mode, not on rotation: the phone will mix prelisten into the music's output.
+        if (savedInstanceState == null && !getIntent().getBooleanExtra(EXTRA_BROWSE_MODE, false)
+                && !getIntent().getBooleanExtra(EXTRA_REMOTE_QUEUE_FILL_MODE, false)
+                && AudioOutputRouter.isKnownSingleDevicePhone() && AudioOutputRouter.canUseAudioPreview(this)) {
+            Toast.makeText(this, R.string.single_device_audio, Toast.LENGTH_LONG).show();
+        }
 
         // -- resolve shared metrics & colours once --------------------------
         TypedValue bg = new TypedValue();

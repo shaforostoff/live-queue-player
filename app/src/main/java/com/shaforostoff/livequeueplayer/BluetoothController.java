@@ -191,15 +191,24 @@ class BluetoothController {
     }
 
     private void ensurePermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-                != PackageManager.PERMISSION_GRANTED) {
-            activity.requestPermissions(
-                    new String[]{Manifest.permission.BLUETOOTH_CONNECT},
-                    PERMISSION_REQUEST_CODE);
-            return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ArrayList<String> missing = new ArrayList<>();
+            if (!granted(Manifest.permission.BLUETOOTH_CONNECT)) missing.add(Manifest.permission.BLUETOOTH_CONNECT);
+            // Server mode makes the phone discoverable when no phone is paired. Same "Nearby devices"
+            // group as CONNECT, so this adds no second prompt.
+            if (pendingMode == 1 && !granted(Manifest.permission.BLUETOOTH_ADVERTISE)) {
+                missing.add(Manifest.permission.BLUETOOTH_ADVERTISE);
+            }
+            if (!missing.isEmpty()) {
+                activity.requestPermissions(missing.toArray(new String[0]), PERMISSION_REQUEST_CODE);
+                return;
+            }
         }
         showModeDialog();
+    }
+
+    private boolean granted(String permission) {
+        return activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void showModeDialog() {
@@ -233,6 +242,11 @@ class BluetoothController {
         if (!bridge.isServerRunning()) {
             bridge.disconnect();
             bridge.startServer(bluetoothAdapter);
+            // Inside the guard so a rotation doesn't reopen Settings.
+            if (!hasPairedPhone()) {
+                Toast.makeText(activity, R.string.bt_pair_controller_phone, Toast.LENGTH_LONG).show();
+                makeDiscoverable();
+            }
         }
         callback.onModeSelected();
     }
@@ -316,6 +330,16 @@ class BluetoothController {
         registerBondingReceiver(devices, items, adapter);
     }
 
+    private boolean hasPairedPhone() {
+        Set<BluetoothDevice> bonded = bluetoothAdapter.getBondedDevices();
+        if (bonded != null) {
+            for (BluetoothDevice device : bonded) {
+                if (couldBeServer(device)) return true;
+            }
+        }
+        return false;
+    }
+
     /** The server is another phone (or tablet) running this app; earbuds, speakers, watches and cars never are. */
     private boolean couldBeServer(BluetoothDevice device) {
         if (device.getAddress() != null && device.getAddress().equals(targetDeviceAddress)) return true;
@@ -325,6 +349,19 @@ class BluetoothController {
         return major == android.bluetooth.BluetoothClass.Device.Major.PHONE
                 || major == android.bluetooth.BluetoothClass.Device.Major.COMPUTER // tablets report this
                 || major == android.bluetooth.BluetoothClass.Device.Major.UNCATEGORIZED;
+    }
+
+    /** Lets the controller phone find this one; plain Bluetooth settings leave it hidden. */
+    private void makeDiscoverable() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !granted(Manifest.permission.BLUETOOTH_ADVERTISE)) {
+            openPairingSettings();
+            return;
+        }
+        try {
+            activity.startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE));
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            openPairingSettings();
+        }
     }
 
     private void openPairingSettings() {

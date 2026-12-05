@@ -14,6 +14,7 @@
   <uses-permission a:name="android.permission.BLUETOOTH" a:maxSdkVersion="30"/>
   <uses-permission a:name="android.permission.BLUETOOTH_ADMIN" a:maxSdkVersion="30"/>
   <uses-permission a:name="android.permission.BLUETOOTH_CONNECT"/>
+  <uses-permission a:name="android.permission.BLUETOOTH_ADVERTISE"/>
   <!-- Remote file transfer over Wi-Fi when both phones share a network. -->
   <uses-permission a:name="android.permission.INTERNET"/>
 

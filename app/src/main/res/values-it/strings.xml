@@ -89,6 +89,7 @@
   <string name="bt_not_connected">Non connesso al server Bluetooth</string>
   <string name="bt_not_available">Bluetooth non disponibile su questo dispositivo</string>
   <string name="bt_no_paired_devices">Nessun dispositivo Bluetooth associato trovato</string>
+  <string name="bt_pair_controller_phone">Associa il telefono che controllerà questo</string>
   <string name="bt_select_server_device">Seleziona il dispositivo server</string>
   <string name="bt_pair_new_device">Associa nuovo dispositivo…</string>
   <string name="bt_connect_remembered">Connetti al memorizzato</string>

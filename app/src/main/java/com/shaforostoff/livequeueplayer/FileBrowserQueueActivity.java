@@ -648,8 +648,9 @@ public class FileBrowserQueueActivity extends Activity {
         }
 
         if (requestCode == BluetoothController.PERMISSION_REQUEST_CODE) {
-            if (grantResults.length > 0
-                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            // Only CONNECT is required; ADVERTISE may be in the request too and may be denied.
+            if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                    == PackageManager.PERMISSION_GRANTED) {
                 btController.onPermissionGranted();
             } else {
                 Toast.makeText(this,
